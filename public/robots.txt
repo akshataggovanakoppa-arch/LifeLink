@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /profile
+Disallow: /admin
+Disallow: /blood-bank
+Disallow: /verify/
+
+Sitemap: /sitemap.xml

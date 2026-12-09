@@ -6,6 +6,7 @@ import SosButton from "./components/SosButton";
 import DemoBanner from "./components/DemoBanner";
 import Sidebar from "./components/Sidebar";
 import MobileTabBar from "./components/MobileTabBar";
+import RouteSeo from "./components/RouteSeo";
 import { useAuth } from "./context/AuthContext";
 import Home from "./pages/Home";
 import Auth from "./pages/Auth";
@@ -46,6 +47,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <RouteSeo />
       <DemoBanner />
       <Navbar />
 

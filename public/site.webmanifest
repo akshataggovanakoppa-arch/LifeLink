@@ -1,0 +1,31 @@
+{
+  "name": "LifeLink — Blood Connect",
+  "short_name": "LifeLink",
+  "description": "Smart Blood Donor and Emergency Blood Availability Portal connecting voluntary blood donors, patients, hospitals, and licensed blood banks across India.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#C0161F",
+  "background_color": "#FFFFFF",
+  "categories": ["health", "medical", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
