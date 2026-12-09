@@ -14,8 +14,9 @@
 [![Prisma](https://img.shields.io/badge/Prisma_ORM-6.19-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Vitest](https://img.shields.io/badge/Vitest-28%2F28_Passing-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-B91C1C?style=for-the-badge)](LICENSE)
 
-[Features](#key-features) • [Architecture](#system-architecture) • [Quick Start](#local-development-setup) • [API Reference](#api-reference) • [Deployment](#deployment-render--postgresql) • [Mobile Roadmap](#mobile-app-conversion-capacitor)
+[Features](#key-features) • [Architecture](#system-architecture) • [Quick Start](#local-development-setup) • [API Reference](#api-reference) • [Deployment](#deployment-render--postgresql) • [Mobile Roadmap](#mobile-app-conversion-capacitor) • [License](#license)
 
 </div>
 
@@ -213,7 +214,6 @@ The backend and frontend are prepared for Android/iOS conversion with **Capacito
 
 ---
 
-## Contributors
+## License
 
-- **Akshata G.** ([@akshataggovanakoppa-arch](https://github.com/akshataggovanakoppa-arch))
-- **Satvik Pandurangi** ([@satvikpandurangi](https://github.com/satvikpandurangi))
+This project is licensed under the **MIT License** — see the [`LICENSE`](LICENSE) file for full details.
