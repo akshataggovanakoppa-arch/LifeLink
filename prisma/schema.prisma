@@ -1,0 +1,299 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // SQLite for zero-config local execution; switch provider to "mysql" or "postgresql" for production DBs.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  phone        String
+  fullName     String
+  passwordHash String
+  role         String   @default("SEEKER") // DONOR | SEEKER | BLOOD_BANK | ADMIN
+  verified     Boolean  @default(false)
+  status       String   @default("ACTIVE") // ACTIVE | FLAGGED | SUSPENDED
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  donorProfile     DonorProfile?
+  bloodBank        BloodBank?
+  requests         BloodRequest[]
+  notifications    Notification[]
+  notifPrefs       NotificationPreference?
+  campRegistrations CampRegistration[]
+  auditLogs        AuditLog[]
+}
+
+model OtpToken {
+  id        String   @id @default(cuid())
+  email     String
+  codeHash  String
+  purpose   String   // VERIFY | RESET
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model DonorProfile {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  donorCode        String    @unique
+  fullName         String
+  dob              DateTime
+  age              Int
+  bloodGroup       String
+  gender           String    @default("none")
+  heightCm         Int?
+  weightKg         Int?
+  diseases         String?
+  phone            String
+  state            String
+  district         String
+  city             String
+  locationArea     String?
+  lat              Float     @default(15.3647)
+  lng              Float     @default(75.1240)
+  lastDonationDate DateTime?
+  donationHistory  String?
+  availability     String    @default("AVAILABLE") // AVAILABLE | WEEKDAYS | WEEKENDS | EMERGENCIES | UNAVAILABLE
+  emergencyConsent Boolean   @default(true)
+  verified         Boolean   @default(false)
+  isDemo           Boolean   @default(false)
+  registeredAt     DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  circleAlerts     DonorCircleAlert[]
+  donations        DonationRecord[]
+  achievements     Achievement[]
+  eligibilityLogs  EligibilityCheck[]
+}
+
+model BloodBank {
+  id         String   @id @default(cuid())
+  userId     String?  @unique
+  name       String
+  licenseNo  String   @unique
+  isHospital Boolean  @default(false)
+  verified   Boolean  @default(false)
+  state      String
+  district   String
+  city       String
+  address    String
+  phone      String
+  lat        Float
+  lng        Float
+  isDemo     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  inventory InventoryItem[]
+  donations DonationRecord[]
+}
+
+model InventoryItem {
+  id          String   @id @default(cuid())
+  bloodBankId String
+  bloodGroup  String
+  component   String
+  units       Int
+  expiresAt   DateTime
+  updatedAt   DateTime @updatedAt
+
+  bloodBank BloodBank @relation(fields: [bloodBankId], references: [id], onDelete: Cascade)
+
+  @@unique([bloodBankId, bloodGroup, component])
+}
+
+model BloodRequest {
+  id              String    @id @default(cuid())
+  requestCode     String    @unique
+  requesterId     String?
+  patientRef      String
+  bloodGroup      String
+  component       String    @default("Whole Blood")
+  units           Int
+  hospitalName    String
+  hospitalAddress String
+  city            String
+  district        String
+  state           String    @default("Karnataka")
+  lat             Float     @default(15.3647)
+  lng             Float     @default(75.1240)
+  priority        String    @default("CRITICAL") // CRITICAL | HIGH | PLANNED
+  requiredBy      DateTime
+  contactName     String
+  contactPhone    String
+  notes           String?
+  status          String    @default("VERIFICATION_PENDING") // SUBMITTED | VERIFICATION_PENDING | VERIFIED | SOURCE_IDENTIFIED | BLOOD_BANK_CONFIRMED | FULFILLED | CLOSED
+  radiusKm        Int       @default(25)
+  notifyLimit     Int       @default(15)
+  verifiedAt      DateTime?
+  isDemo          Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  requester    User?              @relation(fields: [requesterId], references: [id], onDelete: SetNull)
+  stageHistory RequestStageLog[]
+  circleAlerts DonorCircleAlert[]
+}
+
+model RequestStageLog {
+  id        String   @id @default(cuid())
+  requestId String
+  stage     String
+  note      String?
+  actorName String?
+  createdAt DateTime @default(now())
+
+  request BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model DonorCircleAlert {
+  id          String    @id @default(cuid())
+  requestId   String
+  donorId     String
+  response    String    @default("PENDING") // PENDING | AVAILABLE | UNAVAILABLE | NEED_INFO
+  note        String?
+  distanceKm  Float     @default(0)
+  respondedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  request BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  donor   DonorProfile @relation(fields: [donorId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, donorId])
+}
+
+model DonationRecord {
+  id                        String    @id @default(cuid())
+  recordCode                String?   @unique
+  donorId                   String?
+  donorName                 String    @default("")
+  donorEmail                String?
+  bloodGroup                String    @default("O+")
+  city                      String    @default("Hubballi")
+  district                  String    @default("Dharwad")
+  bloodBankId               String?
+  bloodBankName             String    @default("")
+  component                 String    @default("Whole Blood")
+  units                     Int       @default(1)
+  donationDate              String    @default("")
+  donatedAt                 DateTime  @default(now())
+  verificationStatus        String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  donationStatus            String    @default("PENDING") // PENDING | COMPLETED | CANCELLED
+  verifiedBy                String?
+  verifiedAt                DateTime?
+  verifiedByStaff           Boolean   @default(true)
+  certificateId             String?   @unique
+  certificateVerificationId String?   @unique
+  certificateEnabled        Boolean   @default(false)
+  isDemo                    Boolean   @default(false)
+  createdAt                 DateTime  @default(now())
+
+  donor     DonorProfile? @relation(fields: [donorId], references: [id], onDelete: SetNull)
+  bloodBank BloodBank?    @relation(fields: [bloodBankId], references: [id], onDelete: SetNull)
+}
+
+model Achievement {
+  id              String   @id @default(cuid())
+  donorId         String
+  badgeCode       String
+  title           String
+  certificateCode String   @unique
+  awardedAt       DateTime @default(now())
+
+  donor DonorProfile @relation(fields: [donorId], references: [id], onDelete: Cascade)
+
+  @@unique([donorId, badgeCode])
+}
+
+model EligibilityCheck {
+  id           String   @id @default(cuid())
+  donorId      String?
+  age          Int
+  weightOk     Boolean
+  recentIllness Boolean
+  daysSinceLast Int?
+  summaryNote  String
+  createdAt    DateTime @default(now())
+
+  donor DonorProfile? @relation(fields: [donorId], references: [id], onDelete: SetNull)
+}
+
+model Camp {
+  id            String   @id @default(cuid())
+  title         String
+  organizerName String
+  organizerType String   // COLLEGE | NGO | HOSPITAL | COMMUNITY
+  venue         String
+  city          String
+  district      String
+  state         String   @default("Karnataka")
+  lat           Float    @default(15.3647)
+  lng           Float    @default(75.1240)
+  startAt       DateTime
+  endAt         DateTime
+  description   String?
+  verified      Boolean  @default(true)
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  registrations CampRegistration[]
+}
+
+model CampRegistration {
+  id        String   @id @default(cuid())
+  campId    String
+  userId    String?
+  name      String
+  phone     String
+  role      String   @default("DONOR") // DONOR | VOLUNTEER
+  createdAt DateTime @default(now())
+
+  camp Camp  @relation(fields: [campId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // EMERGENCY | REQUEST_STATUS | LOW_STOCK | REMINDER | CAMP
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model NotificationPreference {
+  id               String  @id @default(cuid())
+  userId           String  @unique
+  emergencyAlerts  Boolean @default(true)
+  statusUpdates    Boolean @default(true)
+  stockAlerts      Boolean @default(true)
+  donorReminders   Boolean @default(true)
+  campAnnouncements Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  targetType String
+  targetId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+}
