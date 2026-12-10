@@ -144,6 +144,10 @@ router.post(
   asyncHandler(async (req, res) => {
     const request = await prisma.bloodRequest.findUnique({ where: { id: param(req.params.id) } });
     if (!request) throw new AppError(404, "Request not found.");
+    const isStaff = req.user!.role === "ADMIN" || req.user!.role === "BLOOD_BANK";
+    if (!isStaff && request.requesterId !== req.user!.id) {
+      throw new AppError(403, "Only the requester or authorized blood bank/admin staff can trigger the Donor Circle.");
+    }
 
     const radiusKm = req.body.radiusKm ? Number(req.body.radiusKm) : request.radiusKm;
     const notifyLimit = req.body.notifyLimit ? Number(req.body.notifyLimit) : request.notifyLimit;
@@ -235,6 +239,10 @@ router.patch(
     const { stage, note } = stageUpdateSchema.parse(req.body);
     const request = await prisma.bloodRequest.findUnique({ where: { id: param(req.params.id) } });
     if (!request) throw new AppError(404, "Request not found.");
+    const isStaff = req.user!.role === "ADMIN" || req.user!.role === "BLOOD_BANK";
+    if (!isStaff && request.requesterId !== req.user!.id) {
+      throw new AppError(403, "Only the requester or authorized blood bank/admin staff can update request stages.");
+    }
 
     const updated = await prisma.bloodRequest.update({
       where: { id: request.id },

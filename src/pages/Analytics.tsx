@@ -14,7 +14,7 @@ import {
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import { AlertTriangle, Download } from "lucide-react";
 import PageBanner from "../components/PageBanner";
-import { apiFetch, getStoredToken } from "../lib/api";
+import { apiFetch, apiUrl, getStoredToken } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, ArcElement, Tooltip, Legend);
@@ -45,7 +45,7 @@ export default function Analytics() {
 
   const downloadCsv = async () => {
     const token = getStoredToken();
-    const res = await fetch("/api/analytics/export", {
+    const res = await fetch(apiUrl("/api/analytics/export"), {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) return;

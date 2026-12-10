@@ -6,6 +6,10 @@ const API_BASE =
   );
 export const PUBLIC_WEB_ORIGIN = API_BASE || (typeof window !== "undefined" ? window.location.origin : "");
 
+export function apiUrl(path: string): string {
+  return path.startsWith("http") ? path : `${API_BASE}${path}`;
+}
+
 export function getStoredToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY);

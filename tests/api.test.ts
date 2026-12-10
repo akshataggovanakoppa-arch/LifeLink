@@ -269,4 +269,59 @@ describe("LifeLink Blood Connect API", () => {
     // Clean up test donation row
     await prisma.donationRecord.deleteMany({ where: { donorEmail: "vikram@lifelink.test" } });
   });
+
+  it("blocks unauthenticated donor profile hijack and unauthorized request stage changes", async () => {
+    const hijack = await request(app).post("/api/donors/register").send({
+      fullName: "Unauthorized Overwrite",
+      dob: "1995-05-05",
+      bloodGroup: "O+",
+      heightCm: 170,
+      weightKg: 65,
+      phone: "+91 90000 00001",
+      email: "admin@lifelink.demo",
+      state: "Karnataka",
+      district: "Dharwad",
+      city: "Hubballi",
+      emergencyConsent: true,
+    });
+    expect(hijack.status).toBe(409);
+
+    const seekerLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "seeker@lifelink.demo", password: "LifeLink@2026" });
+    const donorLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "donor@lifelink.demo", password: "LifeLink@2026" });
+
+    const created = await request(app)
+      .post("/api/requests")
+      .set("Authorization", `Bearer ${seekerLogin.body.token}`)
+      .send({
+        patientRef: "Auth Scope Patient",
+        bloodGroup: "A+",
+        component: "Whole Blood",
+        units: 1,
+        hospitalName: "KIMS Scope Check",
+        hospitalAddress: "Hubballi",
+        city: "Hubballi",
+        district: "Dharwad",
+        priority: "HIGH",
+        requiredBy: new Date(Date.now() + 3600000).toISOString(),
+        contactName: "Seeker",
+        contactPhone: "+91 98111 00002",
+      });
+    expect(created.status).toBe(201);
+
+    const backupsOk = await request(app).get(`/api/requests/${created.body.request.id}/backups`);
+    expect(backupsOk.status).toBe(200);
+    expect(Array.isArray(backupsOk.body.matches)).toBe(true);
+
+    const forbiddenStage = await request(app)
+      .patch(`/api/requests/${created.body.request.id}/stage`)
+      .set("Authorization", `Bearer ${donorLogin.body.token}`)
+      .send({ stage: "CLOSED" });
+    expect(forbiddenStage.status).toBe(403);
+
+    await prisma.bloodRequest.delete({ where: { id: created.body.request.id } });
+  });
 });

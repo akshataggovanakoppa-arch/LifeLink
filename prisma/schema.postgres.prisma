@@ -143,6 +143,8 @@ model BloodRequest {
   requester    User?              @relation(fields: [requesterId], references: [id], onDelete: SetNull)
   stageHistory RequestStageLog[]
   circleAlerts DonorCircleAlert[]
+
+  @@index([requesterId])
 }
 
 model RequestStageLog {
@@ -154,6 +156,8 @@ model RequestStageLog {
   createdAt DateTime @default(now())
 
   request BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
 }
 
 model DonorCircleAlert {
@@ -170,6 +174,7 @@ model DonorCircleAlert {
   donor   DonorProfile @relation(fields: [donorId], references: [id], onDelete: Cascade)
 
   @@unique([requestId, donorId])
+  @@index([donorId])
 }
 
 model DonationRecord {
@@ -200,6 +205,9 @@ model DonationRecord {
 
   donor     DonorProfile? @relation(fields: [donorId], references: [id], onDelete: SetNull)
   bloodBank BloodBank?    @relation(fields: [bloodBankId], references: [id], onDelete: SetNull)
+
+  @@index([donorId])
+  @@index([bloodBankId])
 }
 
 model Achievement {
@@ -226,6 +234,8 @@ model EligibilityCheck {
   createdAt    DateTime @default(now())
 
   donor DonorProfile? @relation(fields: [donorId], references: [id], onDelete: SetNull)
+
+  @@index([donorId])
 }
 
 model Camp {
@@ -260,6 +270,9 @@ model CampRegistration {
 
   camp Camp  @relation(fields: [campId], references: [id], onDelete: Cascade)
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([campId])
+  @@index([userId])
 }
 
 model Notification {
@@ -272,6 +285,8 @@ model Notification {
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model NotificationPreference {
@@ -297,4 +312,6 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
 }

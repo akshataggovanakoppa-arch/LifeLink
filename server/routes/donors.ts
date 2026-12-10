@@ -101,20 +101,19 @@ router.post(
       const email = data.email || `donor-${Date.now()}@lifelink.local`;
       const existing = await prisma.user.findUnique({ where: { email } });
       if (existing) {
-        userId = existing.id;
-      } else {
-        const u = await prisma.user.create({
-          data: {
-            email,
-            phone: data.phone,
-            fullName: data.fullName,
-            passwordHash: await bcrypt.hash(crypto.randomBytes(12).toString("hex"), 8),
-            role: "DONOR",
-            verified: false,
-          },
-        });
-        userId = u.id;
+        throw new AppError(409, "An account with this email already exists. Please log in first to update your donor profile.");
       }
+      const u = await prisma.user.create({
+        data: {
+          email,
+          phone: data.phone,
+          fullName: data.fullName,
+          passwordHash: await bcrypt.hash(crypto.randomBytes(12).toString("hex"), 8),
+          role: "DONOR",
+          verified: false,
+        },
+      });
+      userId = u.id;
     }
 
     const coords = resolveCityCoords(data.city, data.lat, data.lng, data.district);
