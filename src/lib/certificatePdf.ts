@@ -1,5 +1,8 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 import { DonationHistoryRecord, canGenerateCertificate } from "./donationHistory";
 
 async function loadAssetAsDataUrl(url: string): Promise<string | null> {
@@ -232,5 +235,23 @@ export async function downloadCertificatePdf(record: DonationHistoryRecord): Pro
     { align: "center" }
   );
 
-  doc.save(`LifeLink-Certificate-${record.certificateId}.pdf`);
+  const filename = `LifeLink-Certificate-${record.certificateId}.pdf`;
+  if (Capacitor.isNativePlatform()) {
+    const dataUri = doc.output("datauristring");
+    const base64 = dataUri.split(",")[1] || "";
+    const written = await Filesystem.writeFile({
+      path: filename,
+      data: base64,
+      directory: Directory.Cache,
+    });
+    await Share.share({
+      title: "LifeLink — Blood Donation Certificate",
+      text: `Certificate of Appreciation (${record.certificateId}) for ${record.donorName}`,
+      files: [written.uri],
+      dialogTitle: "Save or Share Certificate PDF",
+    });
+    return;
+  }
+
+  doc.save(filename);
 }

@@ -3,7 +3,11 @@ dist
 dist-server
 .env
 .env.local
+.vercel
 *.log
 tsconfig.tsbuildinfo
 prisma/*.db
 prisma/*.db-journal
+
+.vercel
+.env*

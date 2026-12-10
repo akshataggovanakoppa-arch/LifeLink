@@ -5,7 +5,7 @@ import { prisma } from "../db";
 import { asyncHandler, AppError } from "../middleware/error";
 import { requireAuth, signToken } from "../middleware/auth";
 import { logAudit } from "../services/audit";
-import { sendOtpEmail } from "../services/mail";
+import { sendOtpEmail, validateEmailWithDisify } from "../services/mail";
 import { config, resolveCityCoords } from "../config";
 import { calculateAgeFromDob, UserRole } from "../../shared/blood";
 import {
@@ -36,6 +36,10 @@ router.post(
   "/register",
   asyncHandler(async (req, res) => {
     const data = registerSchema.parse(req.body);
+    const emailCheck = await validateEmailWithDisify(data.email);
+    if (!emailCheck.valid) {
+      throw new AppError(400, emailCheck.reason || "Please provide a valid, non-disposable email address.");
+    }
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (existing) {
       throw new AppError(409, "An account with this email already exists.");

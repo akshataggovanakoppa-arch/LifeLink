@@ -9,6 +9,11 @@ const extraOrigins = (process.env.CORS_ORIGINS || "")
   .map((o) => o.trim())
   .filter(Boolean);
 
+const vercelOrigins = [
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "",
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "",
+].filter(Boolean);
+
 export const config = {
   port: Number(process.env.PORT || 4000),
   jwtSecret: rawJwtSecret || "lifelink-local-dev-jwt-secret-key-2026",
@@ -21,6 +26,7 @@ export const config = {
       "capacitor://localhost",
       "http://localhost",
       "https://localhost",
+      ...vercelOrigins,
       ...extraOrigins,
     ])
   ),
@@ -28,15 +34,18 @@ export const config = {
   aiApiUrl: process.env.AI_API_URL || "https://api.openai.com/v1/chat/completions",
   aiModel: process.env.AI_MODEL || "gpt-4o-mini",
   resendApiKey: process.env.RESEND_API_KEY || "",
+  brevoApiKey: process.env.BREVO_API_KEY || "",
+  sendgridApiKey: process.env.SENDGRID_API_KEY || "",
   smtpHost: process.env.SMTP_HOST || "",
   smtpPort: Number(process.env.SMTP_PORT || 587),
   smtpSecure: process.env.SMTP_SECURE === "true" || Number(process.env.SMTP_PORT || 587) === 465,
   smtpUser: process.env.SMTP_USER || "",
   smtpPass: process.env.SMTP_PASS || "",
-  mailFrom: process.env.MAIL_FROM || "LifeLink Blood Connect <onboarding@resend.dev>",
+  mailFrom: process.env.MAIL_FROM || "LifeLink Blood Connect <noreply@lifelink.health>",
+  mailFromName: process.env.MAIL_FROM_NAME || "LifeLink Blood Connect",
   isProd,
   allowDevOtpPreview: !isProd || process.env.ALLOW_DEV_OTP_PREVIEW === "true",
-  serveStatic: isProd || process.env.SERVE_STATIC === "true",
+  serveStatic: !process.env.VERCEL && (isProd || process.env.SERVE_STATIC === "true"),
 };
 
 export const CITY_COORDS: Record<string, { lat: number; lng: number }> = {

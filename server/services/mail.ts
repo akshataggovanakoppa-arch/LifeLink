@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import { config } from "../config";
 
 export type OtpPurpose = "VERIFY" | "RESET";
-export type MailDeliveryProvider = "resend" | "smtp" | "dev-preview" | "none";
+export type MailDeliveryProvider = "resend" | "brevo" | "sendgrid" | "smtp" | "dev-preview" | "none";
 
 export interface SendOtpEmailParams {
   to: string;
@@ -15,6 +15,57 @@ export interface SendOtpEmailResult {
   sent: boolean;
   provider: MailDeliveryProvider;
   error?: string;
+}
+
+export interface EmailCheckResult {
+  valid: boolean;
+  disposable: boolean;
+  reason?: string;
+}
+
+/**
+ * Checks email format and disposable domains via public-apis Disify REST API
+ * (https://www.disify.com/api/email/{email}, no API key required, HTTPS).
+ * Never blocks legitimate signups when offline or when using internal .demo/.test domains.
+ */
+export async function validateEmailWithDisify(email: string): Promise<EmailCheckResult> {
+  const normalized = email.trim().toLowerCase();
+  if (
+    process.env.NODE_ENV === "test" ||
+    normalized.endsWith(".demo") ||
+    normalized.endsWith(".test") ||
+    normalized.endsWith(".local")
+  ) {
+    return { valid: true, disposable: false };
+  }
+
+  try {
+    const resp = await fetch(`https://www.disify.com/api/email/${encodeURIComponent(normalized)}`, {
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!resp.ok) {
+      return { valid: true, disposable: false };
+    }
+    const data = (await resp.json()) as {
+      format?: boolean;
+      disposable?: boolean;
+      dns?: boolean;
+    };
+    if (data.format === false) {
+      return { valid: false, disposable: false, reason: "Please enter a valid email address." };
+    }
+    if (data.disposable === true) {
+      return {
+        valid: false,
+        disposable: true,
+        reason: "Temporary/disposable email addresses cannot be used on LifeLink.",
+      };
+    }
+    return { valid: true, disposable: false };
+  } catch {
+    // Offline or upstream timeout: fall back cleanly without blocking registration
+    return { valid: true, disposable: false };
+  }
 }
 
 function buildOtpContent({ code, purpose, fullName }: Omit<SendOtpEmailParams, "to">) {
@@ -68,10 +119,16 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function extractEmailAddress(fromHeader: string): string {
+  const match = fromHeader.match(/<([^>]+)>/);
+  return (match ? match[1] : fromHeader).trim();
+}
+
 export async function sendOtpEmail(params: SendOtpEmailParams): Promise<SendOtpEmailResult> {
   const { subject, text, html } = buildOtpContent(params);
+  const senderEmail = extractEmailAddress(config.mailFrom);
 
-  // 1. Prefer Resend HTTPS API when RESEND_API_KEY is configured
+  // 1. Resend HTTPS API
   if (config.resendApiKey) {
     try {
       const resp = await fetch("https://api.resend.com/emails", {
@@ -110,7 +167,87 @@ export async function sendOtpEmail(params: SendOtpEmailParams): Promise<SendOtpE
     }
   }
 
-  // 2. Fall back to standard SMTP transport when SMTP credentials are configured
+  // 2. Brevo (Sendinblue) Free API v3 (public-apis/public-apis)
+  if (config.brevoApiKey) {
+    try {
+      const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "api-key": config.brevoApiKey,
+        },
+        body: JSON.stringify({
+          sender: { name: config.mailFromName, email: senderEmail },
+          to: [{ email: params.to, name: params.fullName || params.to }],
+          subject,
+          textContent: text,
+          htmlContent: html,
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      if (resp.ok) {
+        return { sent: true, provider: "brevo" };
+      }
+      const errBody = await resp.text().catch(() => "");
+      console.warn(`Brevo OTP email failed (${resp.status}): ${errBody.slice(0, 160)}`);
+      return {
+        sent: false,
+        provider: config.allowDevOtpPreview ? "dev-preview" : "none",
+        error: `Brevo API error (${resp.status})`,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Brevo request failed";
+      console.warn("Brevo OTP email exception:", message);
+      return {
+        sent: false,
+        provider: config.allowDevOtpPreview ? "dev-preview" : "none",
+        error: message,
+      };
+    }
+  }
+
+  // 3. SendGrid Free API v3 (public-apis/public-apis)
+  if (config.sendgridApiKey) {
+    try {
+      const resp = await fetch("https://api.sendgrid.com/v3/mail/send", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${config.sendgridApiKey}`,
+        },
+        body: JSON.stringify({
+          personalizations: [{ to: [{ email: params.to }] }],
+          from: { email: senderEmail, name: config.mailFromName },
+          subject,
+          content: [
+            { type: "text/plain", value: text },
+            { type: "text/html", value: html },
+          ],
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      if (resp.ok) {
+        return { sent: true, provider: "sendgrid" };
+      }
+      const errBody = await resp.text().catch(() => "");
+      console.warn(`SendGrid OTP email failed (${resp.status}): ${errBody.slice(0, 160)}`);
+      return {
+        sent: false,
+        provider: config.allowDevOtpPreview ? "dev-preview" : "none",
+        error: `SendGrid API error (${resp.status})`,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "SendGrid request failed";
+      console.warn("SendGrid OTP email exception:", message);
+      return {
+        sent: false,
+        provider: config.allowDevOtpPreview ? "dev-preview" : "none",
+        error: message,
+      };
+    }
+  }
+
+  // 4. Standard SMTP transport (Gmail App Password / custom SMTP)
   if (config.smtpHost && config.smtpUser && config.smtpPass) {
     try {
       const transporter = nodemailer.createTransport({
@@ -141,7 +278,7 @@ export async function sendOtpEmail(params: SendOtpEmailParams): Promise<SendOtpE
     }
   }
 
-  // 3. Safe unconfigured fallback (dev preview in local/test, silent no-op in unconfigured prod)
+  // 5. Unconfigured fallback
   return {
     sent: false,
     provider: config.allowDevOtpPreview ? "dev-preview" : "none",

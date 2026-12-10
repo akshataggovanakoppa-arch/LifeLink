@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { config } from "../server/config";
-import { sendOtpEmail } from "../server/services/mail";
+import { sendOtpEmail, validateEmailWithDisify } from "../server/services/mail";
 
 describe("Transactional Email OTP Service", () => {
   const originalResend = config.resendApiKey;
+  const originalBrevo = config.brevoApiKey;
+  const originalSendgrid = config.sendgridApiKey;
   const originalSmtpHost = config.smtpHost;
   const originalSmtpUser = config.smtpUser;
   const originalSmtpPass = config.smtpPass;
@@ -11,6 +13,8 @@ describe("Transactional Email OTP Service", () => {
 
   afterEach(() => {
     config.resendApiKey = originalResend;
+    config.brevoApiKey = originalBrevo;
+    config.sendgridApiKey = originalSendgrid;
     config.smtpHost = originalSmtpHost;
     config.smtpUser = originalSmtpUser;
     config.smtpPass = originalSmtpPass;
@@ -20,6 +24,8 @@ describe("Transactional Email OTP Service", () => {
 
   it("falls back cleanly to dev-preview when neither Resend nor SMTP is configured", async () => {
     config.resendApiKey = "";
+    config.brevoApiKey = "";
+    config.sendgridApiKey = "";
     config.smtpHost = "";
     config.smtpUser = "";
     config.smtpPass = "";
@@ -56,6 +62,26 @@ describe("Transactional Email OTP Service", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.resend.com/emails");
   });
 
+  it("dispatches email via Brevo HTTP API when BREVO_API_KEY is set", async () => {
+    config.resendApiKey = "";
+    config.brevoApiKey = "xkeysib-test-123";
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      text: async () => "{}",
+    } as Response);
+    globalThis.fetch = fetchMock;
+
+    const result = await sendOtpEmail({
+      to: "user@lifelink.health",
+      code: "112233",
+      purpose: "VERIFY",
+    });
+
+    expect(result).toEqual({ sent: true, provider: "brevo" });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.brevo.com/v3/smtp/email");
+  });
+
   it("handles Resend API error gracefully without crashing auth route", async () => {
     config.resendApiKey = "re_bad_key";
     globalThis.fetch = vi.fn().mockResolvedValue({
@@ -72,5 +98,10 @@ describe("Transactional Email OTP Service", () => {
 
     expect(result.sent).toBe(false);
     expect(result.error).toContain("403");
+  });
+
+  it("allows internal test/demo domains in Disify validator", async () => {
+    const res = await validateEmailWithDisify("donor@lifelink.demo");
+    expect(res).toEqual({ valid: true, disposable: false });
   });
 });
