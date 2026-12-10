@@ -198,7 +198,7 @@ The test suite in `tests/` verifies end-to-end APIs, database persistence, role 
 
 ## Deployment (Vercel + Supabase PostgreSQL / Render)
 
-- **Live Production URL**: `https://lifelink-blood-connect-bay.vercel.app`
+- **Live Production URL**: `https://lifelink-bloodconnect.vercel.app` (also aliased at `https://lifelink-blood-connect-bay.vercel.app`)
 - **Database**: Managed **Supabase PostgreSQL 17** (`ap-south-1`, [`prisma/schema.postgres.prisma`](prisma/schema.postgres.prisma))
 - **Serverless Entry & Config**: [`api/index.ts`](api/index.ts), [`server/vercel.ts`](server/vercel.ts), and [`vercel.json`](vercel.json)
 - **Alternative Render Blueprint**: Pre-wired in [`render.yaml`](render.yaml) and documented in [`DEPLOYMENT.md`](DEPLOYMENT.md).
