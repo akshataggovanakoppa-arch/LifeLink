@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { PUBLIC_WEB_ORIGIN } from "./api";
 import { DonationHistoryRecord, canGenerateCertificate } from "./donationHistory";
 
 async function loadAssetAsDataUrl(url: string): Promise<string | null> {
@@ -169,7 +170,7 @@ export async function downloadCertificatePdf(record: DonationHistoryRecord): Pro
 
   // Footer: QR Code (left) | Nano Banana Institutional Seal (center) | Authorized Signatory (right)
   try {
-    const verifyUrl = `${window.location.origin}/donation-history?verify=${encodeURIComponent(
+    const verifyUrl = `${PUBLIC_WEB_ORIGIN}/donation-history?verify=${encodeURIComponent(
       record.certificateVerificationId || record.certificateId || record.id
     )}`;
     const qrDataUrl = await QRCode.toDataURL(verifyUrl, {

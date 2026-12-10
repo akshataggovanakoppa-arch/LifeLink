@@ -11,7 +11,7 @@
     "dev:web": "vite",
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc -b && vite build",
-    "vercel-build": "npx prisma generate --schema prisma/schema.postgres.prisma && npm run build",
+    "vercel-build": "npx prisma generate --schema prisma/schema.postgres.prisma && npx esbuild server/vercel.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/vercel.mjs && npm run build",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/index.mjs",
     "build:all": "npm run build && npm run build:server",
     "build:mobile": "npm run build && npx cap sync android",

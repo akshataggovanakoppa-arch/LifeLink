@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
 import { ShieldCheck, CreditCard } from "lucide-react";
 import PageBanner from "../components/PageBanner";
-import { apiFetch } from "../lib/api";
+import { apiFetch, PUBLIC_WEB_ORIGIN } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 
 interface CardData {
@@ -41,7 +41,7 @@ export default function DonorCard() {
 
   useEffect(() => {
     if (!card?.donorCode) return;
-    const verifyHref = `${window.location.origin}/verify/${card.donorCode}`;
+    const verifyHref = `${PUBLIC_WEB_ORIGIN}/verify/${card.donorCode}`;
     QRCode.toDataURL(verifyHref, { width: 180, margin: 1 }).then(setQrUrl).catch(() => {});
   }, [card?.donorCode]);
 

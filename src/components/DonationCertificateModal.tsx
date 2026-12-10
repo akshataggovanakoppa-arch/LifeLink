@@ -4,6 +4,7 @@ import { Download, Printer, Share2, ShieldCheck, X } from "lucide-react";
 import { DropMark } from "./Logo";
 import { DonationHistoryRecord } from "../lib/donationHistory";
 import { downloadCertificatePdf } from "../lib/certificatePdf";
+import { PUBLIC_WEB_ORIGIN } from "../lib/api";
 import { shareNativeOrWeb } from "../lib/native";
 
 interface Props {
@@ -17,7 +18,7 @@ export default function DonationCertificateModal({ record, onClose }: Props) {
   const [downloading, setDownloading] = useState(false);
 
   const verificationCode = record.certificateVerificationId || record.certificateId || record.id;
-  const verifyLink = `${window.location.origin}/donation-history?verify=${encodeURIComponent(verificationCode)}`;
+  const verifyLink = `${PUBLIC_WEB_ORIGIN}/donation-history?verify=${encodeURIComponent(verificationCode)}`;
 
   useEffect(() => {
     QRCode.toDataURL(verifyLink, { width: 140, margin: 1, color: { dark: "#1A1D21", light: "#FFFFFF" } })

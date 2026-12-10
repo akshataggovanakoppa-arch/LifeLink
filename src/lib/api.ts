@@ -1,7 +1,10 @@
 const TOKEN_KEY = "lifelink.token";
 const API_BASE =
-  (typeof import.meta !== "undefined" && (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) ||
-  "";
+  ((typeof import.meta !== "undefined" && (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) || "").replace(
+    /\/$/,
+    ""
+  );
+export const PUBLIC_WEB_ORIGIN = API_BASE || (typeof window !== "undefined" ? window.location.origin : "");
 
 export function getStoredToken(): string | null {
   try {

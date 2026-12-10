@@ -196,13 +196,12 @@ The test suite in `tests/` verifies end-to-end APIs, database persistence, role 
 
 ---
 
-## Deployment (Render + PostgreSQL)
+## Deployment (Vercel + Supabase PostgreSQL / Render)
 
-Deployment configuration is pre-wired in [`render.yaml`](render.yaml) and documented in [`DEPLOYMENT.md`](DEPLOYMENT.md).
-
-1. Connect the GitHub repository in **Render Dashboard -> New -> Blueprint**.
-2. Render provisions **`lifelink-db`** (Managed PostgreSQL) and **`lifelink-blood-connect`** (single Node.js Web Service serving `/api/*` and `dist/`).
-3. Update `APP_ORIGIN` and `CORS_ORIGINS` environment variables with your live `.onrender.com` URL plus Capacitor mobile origins.
+- **Live Production URL**: `https://lifelink-blood-connect-bay.vercel.app`
+- **Database**: Managed **Supabase PostgreSQL 17** (`ap-south-1`, [`prisma/schema.postgres.prisma`](prisma/schema.postgres.prisma))
+- **Serverless Entry & Config**: [`api/index.ts`](api/index.ts), [`server/vercel.ts`](server/vercel.ts), and [`vercel.json`](vercel.json)
+- **Alternative Render Blueprint**: Pre-wired in [`render.yaml`](render.yaml) and documented in [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ---
 
