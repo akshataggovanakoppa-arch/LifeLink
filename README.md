@@ -13,7 +13,7 @@
 [![Express](https://img.shields.io/badge/Express-5.2-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
 [![Prisma](https://img.shields.io/badge/Prisma_ORM-6.19-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Vitest](https://img.shields.io/badge/Vitest-28%2F28_Passing-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![Vitest](https://img.shields.io/badge/Vitest-31%2F31_Passing-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-B91C1C?style=for-the-badge)](LICENSE)
 
 [Features](#key-features) • [Architecture](#system-architecture) • [Quick Start](#local-development-setup) • [API Reference](#api-reference) • [Deployment](#deployment-render--postgresql) • [Mobile Roadmap](#mobile-app-conversion-capacitor) • [License](#license)
@@ -110,7 +110,7 @@ LifeLink/
 │   └── pages/                   # Home, Auth, Dashboard, Donate, FindDonors, Request, LiveMap, BloodAvailability, BloodBankDashboard, DonorCircle, DonorCard, DonationHistory, HemoHeroes, Eligibility, Tracker, Assistant, Camps, Analytics, Profile, AdminDashboard, About, HowItWorks
 ├── public/images/
 │   └── lifelink-seal.jpg        # Institutional crest seal embedded in certificates & PDF exports
-├── tests/                       # Vitest + Supertest suite (28 tests across 5 test files)
+├── tests/                       # Vitest + Supertest suite (31 tests across 6 test files)
 ├── render.yaml                  # Render Blueprint (Managed PostgreSQL + Node Web Service)
 ├── DEPLOYMENT.md                # Friend-ready Render deployment & DB setup instructions
 └── .env.example                 # Environment variable template
@@ -171,10 +171,11 @@ npm run dev
 | :--- | :--- |
 | `npm run dev` | Runs Express API (`:4000`) and Vite frontend (`:5173`) concurrently |
 | `npm run typecheck` | Typechecks both client (`tsconfig.json`) and server (`tsconfig.server.json`) |
-| `npm test` | Executes all **28 tests across 5 Vitest suites** |
+| `npm test` | Executes all **31 tests across 6 Vitest suites** |
 | `npm run build` | Compiles production frontend bundle into `dist/` |
 | `npm run build:server` | Bundles Node ESM server into `dist-server/index.mjs` via `esbuild` |
 | `npm run build:all` | Builds both `dist/` and `dist-server/index.mjs` for deployment |
+| `npm run build:mobile` | Compiles web bundle and syncs native assets into `android/` |
 | `npm start` | Starts the compiled production server serving both API & SPA |
 | `npm run db:push` | Pushes local SQLite schema changes |
 | `npm run db:postgres:generate` | Generates Prisma Client using `prisma/schema.postgres.prisma` |
@@ -207,10 +208,11 @@ Deployment configuration is pre-wired in [`render.yaml`](render.yaml) and docume
 
 ## Mobile App Conversion (Capacitor)
 
-The backend and frontend are prepared for Android/iOS conversion with **Capacitor**:
-- **CORS (`server/config.ts`)** already includes `capacitor://localhost`, `http://localhost`, and `https://localhost`.
-- **API Client (`src/lib/api.ts`)** reads `VITE_API_URL` so mobile builds talk directly to the hosted Render backend.
-- **Responsive Shell (`MobileTabBar.tsx`, `>= 44px` touch targets, multilingual Web Speech chunking)** provides app-like bottom navigation and drawer workflows out of the box.
+LifeLink includes a configured **Capacitor Android** project (`capacitor.config.ts`, `android/`):
+- **CORS (`server/config.ts`)** includes `capacitor://localhost`, `http://localhost`, and `https://localhost`.
+- **Native Bridges (`src/lib/native.ts`)** use `@capacitor/geolocation` for satellite GPS on mobile devices, `@capacitor/share` for donation certificate sharing, and `@capacitor/app` for Android hardware Back button navigation.
+- **API Client (`src/lib/api.ts`)** reads `VITE_API_URL` so mobile builds talk directly to the hosted Render backend (`npm run build:mobile`).
+- **Branded Assets & Manifest (`android/app/src/main/res/`)** include LifeLink adaptive icons, splash screens, and location permissions (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`). See [`DEPLOYMENT.md`](DEPLOYMENT.md) for APK / Play Store `.aab` instructions.
 
 ---
 

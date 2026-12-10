@@ -14,6 +14,7 @@ import {
   searchPlaces,
 } from "../lib/locationApi";
 import { loadPreferredLocation, savePreferredLocation } from "../lib/locationPrefs";
+import { GeoLocateError, getNativeAwarePosition } from "../lib/native";
 
 interface MapItem {
   id: string;
@@ -257,116 +258,78 @@ export default function LiveMap() {
     if (showHospitals) data.hospitals.forEach((h) => addCircleMarker(h, "#1D4ED8"));
   }, [data, showDonors, showBanks, showHospitals, t]);
 
-  // Sample geolocation briefly via watchPosition to select the lowest-accuracy (most precise) reading on desktop/mobile.
-  const detectLocation = () => {
+  // Uses native Capacitor GPS on mobile or high-accuracy browser watchPosition on web.
+  const detectLocation = async () => {
     setLocNotice(null);
-    if (!("geolocation" in navigator)) {
-      setLocNotice({ type: "err", text: "Geolocation is not supported in this browser." });
-      return;
-    }
     setLocating(true);
-    let bestPos: GeolocationPosition | null = null;
-    let settled = false;
+    try {
+      const pos = await getNativeAwarePosition(10000);
+      const acc = pos.accuracy;
+      const saved = loadPreferredLocation();
 
-    const finish = async (pos: GeolocationPosition | null, err?: GeolocationPositionError) => {
-      if (settled) return;
-      settled = true;
-      navigator.geolocation.clearWatch(watchId);
-      window.clearTimeout(cutoffTimer);
-      if (!pos) {
-        setLocating(false);
-        setLocNotice({
-          type: "err",
-          text:
-            err?.code === 1
-              ? "GPS access denied. Click your city below, search a 6-digit PIN, or click directly on the map."
-              : "Could not read GPS coordinates. Click your city below or tap anywhere on the map.",
+      // Hardware GPS (mobile/Capacitor) or precise browser GPS <= 1000m uses exact coordinates directly.
+      if (pos.native || acc <= 1000) {
+        await applyExactCoordinates(pos.lat, pos.lng, {
+          accuracyMeters: acc,
+          zoomLevel: 14,
+          statusPrefix: pos.native ? "Device GPS location applied" : "Exact GPS location applied",
+          optimizeRadiusKm: 60,
         });
         return;
       }
-      try {
-        const acc = pos.coords.accuracy;
-        const saved = loadPreferredLocation();
-        // Hardware GPS (mobile/Capacitor): accuracy <= 1000m uses exact browser coordinates directly.
-        if (acc <= 1000) {
-          await applyExactCoordinates(pos.coords.latitude, pos.coords.longitude, {
-            accuracyMeters: acc,
-            zoomLevel: 14,
-            statusPrefix: "Exact GPS location applied",
-            optimizeRadiusKm: 60,
-          });
-          return;
-        }
 
-        // Desktop/Brave Wi-Fi fallback (accuracy > 1000m often lands on ISP POP like Naganahalli):
-        // Check saved location or live network IP geolocation (ipwho.is) first.
-        if (saved) {
-          placePinOnMap(saved.lat, saved.lng, `${saved.city} (${saved.lat}, ${saved.lng})`, 12);
-          setCity(saved.city);
-          setDistrict(saved.district);
-          setStateName(saved.state);
-          setPlaceQuery(saved.label);
-          setCoords({ lat: saved.lat, lng: saved.lng });
-          await loadMap(saved.lat, saved.lng, true, maxKm || 60);
-          setLocNotice({
-            type: "ok",
-            text: `Using your confirmed ${saved.city}, ${saved.district} location (desktop browser GPS accuracy was ~${(
-              acc / 1000
-            ).toFixed(1)} km). Click anywhere on the map to adjust.`,
-          });
-          return;
-        }
-
-        const ipLoc = await lookupApproximateIpLocation().catch(() => null);
-        if (ipLoc && ipLoc.city) {
-          const distLabel = ipLoc.district || ipLoc.city;
-          await applyExactCoordinates(ipLoc.lat, ipLoc.lng, {
-            zoomLevel: 12,
-            statusPrefix: "Detected your current city",
-            optimizeRadiusKm: 60,
-            preFilled: {
-              state: ipLoc.state,
-              district: distLabel,
-              city: ipLoc.city,
-              label: `${ipLoc.city}, ${distLabel}, ${ipLoc.state}`,
-            },
-          });
-          return;
-        }
-
-        await applyExactCoordinates(pos.coords.latitude, pos.coords.longitude, {
-          accuracyMeters: acc,
-          zoomLevel: 11,
-          statusPrefix: "Centered on estimated location",
-          optimizeRadiusKm: 60,
+      // Desktop/Wi-Fi fallback (accuracy > 1000m often lands on ISP POP):
+      if (saved) {
+        placePinOnMap(saved.lat, saved.lng, `${saved.city} (${saved.lat}, ${saved.lng})`, 12);
+        setCity(saved.city);
+        setDistrict(saved.district);
+        setStateName(saved.state);
+        setPlaceQuery(saved.label);
+        setCoords({ lat: saved.lat, lng: saved.lng });
+        await loadMap(saved.lat, saved.lng, true, maxKm || 60);
+        setLocNotice({
+          type: "ok",
+          text: `Using your confirmed ${saved.city}, ${saved.district} location (desktop browser GPS accuracy was ~${(
+            acc / 1000
+          ).toFixed(1)} km). Click anywhere on the map to adjust.`,
         });
-      } finally {
-        setLocating(false);
+        return;
       }
-    };
 
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        if (!bestPos || pos.coords.accuracy < bestPos.coords.accuracy) {
-          bestPos = pos;
-        }
-        if (pos.coords.accuracy <= 250) {
-          void finish(pos);
-        }
-      },
-      (err) => {
-        if (bestPos) {
-          void finish(bestPos);
-        } else {
-          void finish(null, err);
-        }
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
-    );
+      const ipLoc = await lookupApproximateIpLocation().catch(() => null);
+      if (ipLoc && ipLoc.city) {
+        const distLabel = ipLoc.district || ipLoc.city;
+        await applyExactCoordinates(ipLoc.lat, ipLoc.lng, {
+          zoomLevel: 12,
+          statusPrefix: "Detected your current city",
+          optimizeRadiusKm: 60,
+          preFilled: {
+            state: ipLoc.state,
+            district: distLabel,
+            city: ipLoc.city,
+            label: `${ipLoc.city}, ${distLabel}, ${ipLoc.state}`,
+          },
+        });
+        return;
+      }
 
-    const cutoffTimer = window.setTimeout(() => {
-      void finish(bestPos);
-    }, 2200);
+      await applyExactCoordinates(pos.lat, pos.lng, {
+        accuracyMeters: acc,
+        zoomLevel: 11,
+        statusPrefix: "Centered on estimated location",
+        optimizeRadiusKm: 60,
+      });
+    } catch (err) {
+      setLocNotice({
+        type: "err",
+        text:
+          err instanceof GeoLocateError && err.code === 1
+            ? "GPS access denied. Click your city below, search a 6-digit PIN, or click directly on the map."
+            : "Could not read GPS coordinates. Click your city below or tap anywhere on the map.",
+      });
+    } finally {
+      setLocating(false);
+    }
   };
 
   const selectCityHub = async (hub: (typeof CITY_HUBS)[number]) => {

@@ -4,6 +4,7 @@ import { Download, Printer, Share2, ShieldCheck, X } from "lucide-react";
 import { DropMark } from "./Logo";
 import { DonationHistoryRecord } from "../lib/donationHistory";
 import { downloadCertificatePdf } from "../lib/certificatePdf";
+import { shareNativeOrWeb } from "../lib/native";
 
 interface Props {
   record: DonationHistoryRecord;
@@ -35,20 +36,15 @@ export default function DonationCertificateModal({ record, onClose }: Props) {
 
   const handleShare = async () => {
     const shareText = `${record.donorName} received a LifeLink Certificate of Appreciation (${record.certificateId}) for blood group ${record.bloodGroup} donation on ${record.donationDate} at ${record.bloodBankName}. Verification ID: ${verificationCode}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "LifeLink — Certificate of Appreciation",
-          text: shareText,
-          url: verifyLink,
-        });
-        setShareMsg("Certificate shared successfully.");
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(`${shareText}\nVerify: ${verifyLink}`);
-        setShareMsg("Certificate details and verification link copied to clipboard.");
-      }
-    } catch {
-      /* user cancelled share */
+    const outcome = await shareNativeOrWeb({
+      title: "LifeLink — Certificate of Appreciation",
+      text: shareText,
+      url: verifyLink,
+    });
+    if (outcome === "shared") {
+      setShareMsg("Certificate shared successfully.");
+    } else if (outcome === "copied") {
+      setShareMsg("Certificate details and verification link copied to clipboard.");
     }
   };
 

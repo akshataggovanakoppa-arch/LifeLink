@@ -5,6 +5,7 @@ import { prisma } from "../db";
 import { asyncHandler, AppError } from "../middleware/error";
 import { requireAuth, signToken } from "../middleware/auth";
 import { logAudit } from "../services/audit";
+import { sendOtpEmail } from "../services/mail";
 import { config, resolveCityCoords } from "../config";
 import { calculateAgeFromDob, UserRole } from "../../shared/blood";
 import {
@@ -99,6 +100,12 @@ router.post(
     }
 
     const otpCode = await issueOtp(user.email, "VERIFY");
+    const mailResult = await sendOtpEmail({
+      to: user.email,
+      code: otpCode,
+      purpose: "VERIFY",
+      fullName: user.fullName,
+    });
     await logAudit({
       actorId: user.id,
       actorEmail: user.email,
@@ -118,8 +125,11 @@ router.post(
     res.status(201).json({
       token,
       user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role, verified: user.verified, phone: user.phone },
+      otpDelivery: mailResult.provider,
       ...(config.allowDevOtpPreview ? { devOtpPreview: otpCode } : {}),
-      message: "Registered successfully. Please verify your email OTP.",
+      message: mailResult.sent
+        ? "Registered successfully. We sent a 6-digit verification OTP to your email."
+        : "Registered successfully. Please verify your email OTP.",
     });
   })
 );
@@ -161,9 +171,16 @@ router.post(
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) throw new AppError(404, "Account not found.");
     const otpCode = await issueOtp(email, "VERIFY");
+    const mailResult = await sendOtpEmail({
+      to: email,
+      code: otpCode,
+      purpose: "VERIFY",
+      fullName: user.fullName,
+    });
     res.json({
+      otpDelivery: mailResult.provider,
       ...(config.allowDevOtpPreview ? { devOtpPreview: otpCode } : {}),
-      message: "Verification OTP sent.",
+      message: mailResult.sent ? "Verification OTP sent to your email." : "Verification OTP sent.",
     });
   })
 );
@@ -219,9 +236,16 @@ router.post(
       return res.json({ message: "If an account exists, a reset OTP has been issued." });
     }
     const otpCode = await issueOtp(email, "RESET");
+    const mailResult = await sendOtpEmail({
+      to: email,
+      code: otpCode,
+      purpose: "RESET",
+      fullName: user.fullName,
+    });
     res.json({
+      otpDelivery: mailResult.provider,
       ...(config.allowDevOtpPreview ? { devOtpPreview: otpCode } : {}),
-      message: "Password reset OTP generated.",
+      message: mailResult.sent ? "Password reset OTP sent to your email." : "Password reset OTP generated.",
     });
   })
 );

@@ -1,5 +1,6 @@
-import { Routes, Route, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { attachNativeBackButtonHandler } from "./lib/native";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import SosButton from "./components/SosButton";
@@ -39,6 +40,22 @@ function ScrollToTop() {
   return null;
 }
 
+function NativeBackHandler() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+
+  useEffect(() => {
+    return attachNativeBackButtonHandler(
+      () => pathRef.current,
+      () => navigate(-1)
+    );
+  }, [navigate]);
+
+  return null;
+}
+
 export default function App() {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -47,6 +64,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <NativeBackHandler />
       <RouteSeo />
       <DemoBanner />
       <Navbar />

@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { config } from "../server/config";
+import { sendOtpEmail } from "../server/services/mail";
+
+describe("Transactional Email OTP Service", () => {
+  const originalResend = config.resendApiKey;
+  const originalSmtpHost = config.smtpHost;
+  const originalSmtpUser = config.smtpUser;
+  const originalSmtpPass = config.smtpPass;
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    config.resendApiKey = originalResend;
+    config.smtpHost = originalSmtpHost;
+    config.smtpUser = originalSmtpUser;
+    config.smtpPass = originalSmtpPass;
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("falls back cleanly to dev-preview when neither Resend nor SMTP is configured", async () => {
+    config.resendApiKey = "";
+    config.smtpHost = "";
+    config.smtpUser = "";
+    config.smtpPass = "";
+
+    const result = await sendOtpEmail({
+      to: "donor@example.com",
+      code: "123456",
+      purpose: "VERIFY",
+      fullName: "Asha Kulkarni",
+    });
+
+    expect(result.sent).toBe(false);
+    expect(["dev-preview", "none"]).toContain(result.provider);
+  });
+
+  it("dispatches email via Resend HTTP API when RESEND_API_KEY is set", async () => {
+    config.resendApiKey = "re_test_key_123";
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => "{}",
+    } as Response);
+    globalThis.fetch = fetchMock;
+
+    const result = await sendOtpEmail({
+      to: "user@lifelink.health",
+      code: "654321",
+      purpose: "RESET",
+      fullName: "Satvik",
+    });
+
+    expect(result).toEqual({ sent: true, provider: "resend" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.resend.com/emails");
+  });
+
+  it("handles Resend API error gracefully without crashing auth route", async () => {
+    config.resendApiKey = "re_bad_key";
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      text: async () => "Forbidden",
+    } as Response);
+
+    const result = await sendOtpEmail({
+      to: "user@lifelink.health",
+      code: "999111",
+      purpose: "VERIFY",
+    });
+
+    expect(result.sent).toBe(false);
+    expect(result.error).toContain("403");
+  });
+});

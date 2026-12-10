@@ -8,6 +8,7 @@ import { BloodGroup, calculateAgeFromDob } from "../lib/blood";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { lookupApproximateIpLocation, lookupIndianPincode, reverseGeocodeCoords } from "../lib/locationApi";
+import { GeoLocateError, getNativeAwarePosition } from "../lib/native";
 
 const COUNTRY_CODES = [
   { code: "+91", name: "India" }, { code: "+1", name: "USA / Canada" }, { code: "+44", name: "UK" },
@@ -72,46 +73,42 @@ export default function Donate() {
     setDiseaseNotes("");
   };
 
-  const detectLocation = () => {
+  const detectLocation = async () => {
     setLocationMsg(null);
-    if (!("geolocation" in navigator)) {
-      setLocationMsg(t("donate.locationUnavailable"));
-      return;
-    }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        let lat = Number(pos.coords.latitude.toFixed(5));
-        let lng = Number(pos.coords.longitude.toFixed(5));
-        if (pos.coords.accuracy > 1000) {
-          const ipLoc = await lookupApproximateIpLocation().catch(() => null);
-          if (ipLoc?.city) {
-            lat = ipLoc.lat;
-            lng = ipLoc.lng;
-          }
+    try {
+      const pos = await getNativeAwarePosition(10000);
+      let lat = Number(pos.lat.toFixed(5));
+      let lng = Number(pos.lng.toFixed(5));
+      if (!pos.native && pos.accuracy > 1000) {
+        const ipLoc = await lookupApproximateIpLocation().catch(() => null);
+        if (ipLoc?.city) {
+          lat = ipLoc.lat;
+          lng = ipLoc.lng;
         }
-        setCoords({ lat, lng });
+      }
+      setCoords({ lat, lng });
 
-        try {
-          const data = await reverseGeocodeCoords(lat, lng);
-          if (data.state) setStateName(data.state);
-          if (data.district) setDistrict(data.district);
-          if (data.city) setCity(data.city);
-          if (data.area) setLocationArea(data.area);
-          if (data.pincode) setPincode(data.pincode);
-        } catch {
-          /* keep GPS coords even if reverse-geocoding is offline */
-        } finally {
-          setLocating(false);
-          setLocationMsg(`${t("donate.locationDetected")}: ${lat}, ${lng}`);
-        }
-      },
-      () => {
-        setLocating(false);
+      try {
+        const data = await reverseGeocodeCoords(lat, lng);
+        if (data.state) setStateName(data.state);
+        if (data.district) setDistrict(data.district);
+        if (data.city) setCity(data.city);
+        if (data.area) setLocationArea(data.area);
+        if (data.pincode) setPincode(data.pincode);
+      } catch {
+        /* keep GPS coords even if reverse-geocoding is offline */
+      }
+      setLocationMsg(`${t("donate.locationDetected")}: ${lat}, ${lng}`);
+    } catch (err) {
+      if (err instanceof GeoLocateError && err.code === 2 && !("geolocation" in navigator)) {
+        setLocationMsg(t("donate.locationUnavailable"));
+      } else {
         setLocationMsg(t("donate.locationDenied"));
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+      }
+    } finally {
+      setLocating(false);
+    }
   };
 
   const applyPincodeLookup = async () => {

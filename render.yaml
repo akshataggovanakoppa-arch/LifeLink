@@ -29,3 +29,9 @@ services:
         value: "false"
       - key: CORS_ORIGINS
         value: "capacitor://localhost,http://localhost,https://localhost"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: "LifeLink Blood Connect <onboarding@resend.dev>"
+      - key: AI_API_KEY
+        sync: false

@@ -7,6 +7,7 @@ import { apiFetch } from "../lib/api";
 import { BLOOD_GROUPS, BloodGroup } from "../lib/blood";
 import { useAuth } from "../context/AuthContext";
 import { lookupApproximateIpLocation, lookupIndianPincode, reverseGeocodeCoords } from "../lib/locationApi";
+import { GeoLocateError, getNativeAwarePosition } from "../lib/native";
 
 function parseBloodGroup(raw: string | null): BloodGroup | "" {
   if (!raw) return "";
@@ -80,38 +81,31 @@ export default function FindDonors() {
     search(urlGroup);
   }, [searchParams]);
 
-  const detectLocation = () => {
+  const detectLocation = async () => {
     setLocError(null);
-    if (!("geolocation" in navigator)) {
-      setLocError("Geolocation is unavailable in this browser.");
-      return;
+    try {
+      const pos = await getNativeAwarePosition(8000);
+      let next = { lat: pos.lat, lng: pos.lng };
+      if (!pos.native && pos.accuracy > 1000) {
+        const ipLoc = await lookupApproximateIpLocation().catch(() => null);
+        if (ipLoc?.city) {
+          next = { lat: ipLoc.lat, lng: ipLoc.lng };
+        }
+      }
+      setCoords(next);
+      search(undefined, next);
+      const rev = await reverseGeocodeCoords(next.lat, next.lng).catch(() => null);
+      if (rev) {
+        const areaText = [rev.area, rev.city, rev.state].filter(Boolean).join(", ");
+        if (areaText) setLocLabel(areaText);
+      }
+    } catch (err) {
+      setLocError(
+        err instanceof GeoLocateError && err.code === 1
+          ? "Location permission denied. Allow location permission or filter by State/District/City."
+          : "Could not determine your GPS coordinates. Please filter by city."
+      );
     }
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        let next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (pos.coords.accuracy > 1000) {
-          const ipLoc = await lookupApproximateIpLocation().catch(() => null);
-          if (ipLoc?.city) {
-            next = { lat: ipLoc.lat, lng: ipLoc.lng };
-          }
-        }
-        setCoords(next);
-        search(undefined, next);
-        const rev = await reverseGeocodeCoords(next.lat, next.lng).catch(() => null);
-        if (rev) {
-          const areaText = [rev.area, rev.city, rev.state].filter(Boolean).join(", ");
-          if (areaText) setLocLabel(areaText);
-        }
-      },
-      (err) => {
-        setLocError(
-          err.code === err.PERMISSION_DENIED
-            ? "Location permission denied. Allow browser location or filter by State/District/City."
-            : "Could not determine your GPS coordinates. Please filter by city."
-        );
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-    );
   };
 
   const applyPinFilter = async () => {
